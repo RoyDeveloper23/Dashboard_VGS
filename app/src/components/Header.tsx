@@ -19,7 +19,7 @@ function Header() {
         Global Video Game Sales &amp; Market Trends Dashboard
       </Typography>
       <Typography sx={{ color: '#B8C0D0', display: { xs: 'none', sm: 'block' }, fontSize: 12 }}>
-        Sprint 2 - Datos de ejemplo (vgsales)
+        Video Game Sales Dashboard
       </Typography>
     </Box>
   )

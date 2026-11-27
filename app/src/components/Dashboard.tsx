@@ -1,7 +1,6 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
-import { Alert, Box, Container, Stack } from '@mui/material'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Alert, Box, CircularProgress, Container, Stack } from '@mui/material'
 import type { GameRecord, TableColumn } from '../types/sales'
-import { mockGames } from '../data/mockGames'
 import FilterBar from './FilterBar'
 import Header from './Header'
 import KPISection from './KPISection'
@@ -18,23 +17,56 @@ const TABLE_COLUMNS: TableColumn[] = [
 ]
 
 function Dashboard() {
+  const [games, setGames] = useState<GameRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [selectedPlatform, setSelectedPlatform] = useState('All')
   const [selectedGenre, setSelectedGenre] = useState('All')
 
+  useEffect(() => {
+    let active = true
+
+    async function loadSales() {
+      try {
+        const { fetchSalesFromFirebase } = await import('../services/salesService')
+        const records = await fetchSalesFromFirebase()
+        if (active) setGames(records)
+      } catch (caughtError) {
+        if (active) {
+          setError(
+            caughtError instanceof Error
+              ? caughtError.message
+              : 'No se pudieron cargar las ventas desde Firebase.',
+          )
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    void loadSales()
+    return () => {
+      active = false
+    }
+  }, [])
+
   const platforms = useMemo(
-    () => [...new Set(mockGames.map((game) => game.Platform))].sort(),
-    [],
+    () => [...new Set(games.map((game) => game.Platform))].sort(),
+    [games],
   )
-  const genres = useMemo(() => [...new Set(mockGames.map((game) => game.Genre))].sort(), [])
+  const genres = useMemo(
+    () => [...new Set(games.map((game) => game.Genre))].sort(),
+    [games],
+  )
 
   const filteredGames = useMemo(
     () =>
-      mockGames.filter(
+      games.filter(
         (game) =>
           (selectedPlatform === 'All' || game.Platform === selectedPlatform) &&
           (selectedGenre === 'All' || game.Genre === selectedGenre),
       ),
-    [selectedGenre, selectedPlatform],
+    [games, selectedGenre, selectedPlatform],
   )
 
   const dashboardData = useMemo(() => {
@@ -83,6 +115,31 @@ function Dashboard() {
         .slice(0, 5),
     }
   }, [filteredGames])
+
+  if (loading) {
+    return (
+      <Box sx={{ bgcolor: '#F4F6F8', minHeight: '100vh' }}>
+        <Header />
+        <Box
+          aria-label="Cargando ventas"
+          sx={{ alignItems: 'center', display: 'flex', justifyContent: 'center', minHeight: '70vh' }}
+        >
+          <CircularProgress />
+        </Box>
+      </Box>
+    )
+  }
+
+  if (error) {
+    return (
+      <Box sx={{ bgcolor: '#F4F6F8', minHeight: '100vh' }}>
+        <Header />
+        <Container maxWidth="xl" sx={{ py: 3 }}>
+          <Alert severity="error">Error al cargar las ventas: {error}</Alert>
+        </Container>
+      </Box>
+    )
+  }
 
   return (
     <Box sx={{ bgcolor: '#F4F6F8', minHeight: '100vh' }}>
